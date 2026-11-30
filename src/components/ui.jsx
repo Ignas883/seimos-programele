@@ -1,4 +1,5 @@
 import React, { useEffect } from 'react'
+import { createPortal } from 'react-dom'
 
 export function Modal({ title, onClose, children }) {
   useEffect(() => {
@@ -6,7 +7,8 @@ export function Modal({ title, onClose, children }) {
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [onClose])
-  return (
+  // Langas atvaizduojamas tiesiai <body>, kad jo neuždengtų apatinė meniu juosta
+  return createPortal(
     <div className="overlay" onClick={onClose}>
       <div className="sheet" onClick={(e) => e.stopPropagation()}>
         <div className="row-between">
@@ -15,7 +17,8 @@ export function Modal({ title, onClose, children }) {
         </div>
         {children}
       </div>
-    </div>
+    </div>,
+    document.body
   )
 }
 

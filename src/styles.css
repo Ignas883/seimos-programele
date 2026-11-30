@@ -134,7 +134,7 @@ label > input, label > select, label > textarea { color: var(--ink); font-size: 
 .code .big { font-size: 2rem; font-weight: 800; letter-spacing: 4px; font-family: ui-monospace, monospace; }
 
 /* Modalas */
-.overlay { position: fixed; inset: 0; background: rgba(0,0,0,.45); display: flex; align-items: flex-end; justify-content: center; z-index: 20; }
+.overlay { position: fixed; inset: 0; background: rgba(0,0,0,.45); display: flex; align-items: flex-end; justify-content: center; z-index: 40; }
 .sheet {
   background: var(--card); width: 100%; max-width: 560px; border-radius: 18px 18px 0 0; padding: 1rem 1rem calc(1rem + env(safe-area-inset-bottom));
   max-height: 90dvh; overflow: auto;
@@ -296,3 +296,14 @@ button.pop:not(:disabled) { animation: pulse 2.4s ease-in-out infinite; }
 .votes button.on { background: color-mix(in srgb, var(--ok) 18%, transparent); border-color: var(--ok); }
 .votes button.on.no { background: color-mix(in srgb, var(--bad) 15%, transparent); border-color: var(--bad); }
 .idea { margin-bottom: .7rem; display: grid; gap: .35rem; }
+
+/* Išsaugojimo mygtukas visada matomas lango apačioje */
+.sheet { padding-bottom: 0; }
+.sheet > .row-between { position: sticky; top: -1rem; background: var(--card); z-index: 3; padding: .2rem 0 .4rem; margin-top: -.2rem; }
+.sheet .form > button.primary {
+  position: sticky; bottom: 0; z-index: 3; margin: 0 -1rem; border-radius: 0;
+  padding: 1rem; padding-bottom: calc(1rem + env(safe-area-inset-bottom)); font-size: 1.05rem;
+  box-shadow: 0 -6px 16px rgba(0,0,0,.12);
+}
+.sheet .form { padding-bottom: 0; }
+.sheet .form > button.danger { border: none; margin: .4rem 0 1rem; }

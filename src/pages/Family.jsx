@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import { supabase, errText } from '../supabase'
 import { useLive, q } from '../hooks'
 import { useApp } from '../App.jsx'
@@ -102,12 +102,16 @@ function MemberForm({ m, onClose }) {
   const { me, reloadMe } = useApp()
   const [name, setName] = useState(m.display_name)
   const [role, setRole] = useState(m.role)
+  const [birthday, setBirthday] = useState('')
   const [err, setErr] = useState('')
+  useEffect(() => {
+    supabase.from('members').select('birthday').eq('id', m.member_id).single().then(({ data }) => setBirthday(data?.birthday || ''))
+  }, [m.member_id])
   const self = m.member_id === me.id
 
   async function save(e) {
     e.preventDefault()
-    const { error } = await supabase.from('members').update({ display_name: name.trim(), role }).eq('id', m.member_id)
+    const { error } = await supabase.from('members').update({ display_name: name.trim(), role, birthday: birthday || null }).eq('id', m.member_id)
     if (error) return setErr(errText(error))
     reloadMe()
     onClose()
@@ -124,6 +128,7 @@ function MemberForm({ m, onClose }) {
     <Modal title="Šeimos narys" onClose={onClose}>
       <form onSubmit={save} className="form">
         <label>Vardas<input required maxLength={40} value={name} onChange={(e) => setName(e.target.value)} /></label>
+        <label>Gimimo data (gimtadienis rodomas kalendoriuje)<input type="date" value={birthday} onChange={(e) => setBirthday(e.target.value)} /></label>
         <label>Rolė
           <select value={role} onChange={(e) => setRole(e.target.value)} disabled={self}>
             <option value="parent">Tėvai</option>

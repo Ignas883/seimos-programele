@@ -140,3 +140,21 @@ label > input, label > select, label > textarea { color: var(--ink); font-size: 
   max-height: 90dvh; overflow: auto;
 }
 @media (min-width: 640px) { .overlay { align-items: center; } .sheet { border-radius: 18px; } }
+
+/* Atsakomybių lentelė */
+.resp { display: grid; gap: .5rem; }
+.resp-row {
+  display: grid; grid-template-columns: 1fr minmax(120px, 42%); gap: .6rem; align-items: center;
+  background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: .65rem .8rem;
+}
+.resp-row.me { border-color: var(--brand); box-shadow: inset 3px 0 0 var(--brand); }
+.resp-area { display: flex; gap: .6rem; align-items: center; min-width: 0; }
+.resp-area .sub { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.resp-area > div { min-width: 0; }
+.resp-icon { font-size: 1.5rem; flex: none; }
+.resp-row select { padding: .5rem .6rem; font-size: .9rem; }
+.resp-row .pill { justify-self: end; }
+.icons { display: flex; flex-wrap: wrap; gap: .35rem; }
+.icons button { width: 42px; height: 42px; padding: 0; font-size: 1.3rem; }
+.icons button.on { border-color: var(--brand); background: color-mix(in srgb, var(--brand) 15%, transparent); }
+.tabs button span:last-child { white-space: nowrap; }

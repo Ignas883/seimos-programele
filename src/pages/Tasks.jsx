@@ -26,21 +26,23 @@ export default function Tasks() {
   const { data } = useLive(
     async () => {
       const since = new Date(Date.now() - 8 * 864e5).toISOString()
-      const [tasks, recent, pending] = await Promise.all([
+      const [tasks, recent, pending, areas] = await Promise.all([
         q(supabase.from('tasks').select('*').eq('is_active', true).order('created_at')),
         q(supabase.from('task_completions').select('*').gte('completed_at', since).order('completed_at', { ascending: false })),
         q(supabase.from('task_completions').select('*').eq('status', 'pending').order('completed_at')),
+        q(supabase.from('responsibility_areas').select('*').order('sort')),
       ])
       const map = new Map([...recent, ...pending].map((c) => [c.id, c]))
-      return { tasks, completions: [...map.values()], pending }
+      return { tasks, completions: [...map.values()], pending, areas }
     },
-    ['tasks', 'task_completions'],
+    ['tasks', 'task_completions', 'responsibility_areas'],
     []
   )
 
   if (!data) return <div className="muted">Kraunama…</div>
   const name = (id) => members.find((m) => m.member_id === id)?.display_name || '—'
   const taskById = (id) => data.tasks.find((t) => t.id === id)
+  const areaIcon = (id) => { const a = data.areas.find((x) => x.id === id); return a ? (a.icon || '📌') + ' ' : '' }
 
   // Ar užduotis šiame periode jau atlikta (arba laukia patvirtinimo)?
   function stateFor(task) {
@@ -108,7 +110,7 @@ export default function Tasks() {
           return (
             <div className={'item ' + (st !== 'open' ? 'dim' : '')} key={t.id}>
               <div className="grow">
-                <div className="title">{t.title}</div>
+                <div className="title">{areaIcon(t.area_id)}{t.title}</div>
                 <div className="sub">
                   {REC[t.recurrence]} · +{t.points} ⭐{t.due_date ? ' · iki ' + fmtDate(t.due_date) : ''}
                 </div>
@@ -132,7 +134,7 @@ export default function Tasks() {
           {data.tasks.map((t) => (
             <div className="item" key={t.id} onClick={() => setEdit(t)}>
               <div className="grow">
-                <div className="title">{t.title}</div>
+                <div className="title">{areaIcon(t.area_id)}{t.title}</div>
                 <div className="sub">{t.assigned_to ? name(t.assigned_to) : 'Bet kas'} · {REC[t.recurrence]} · {t.points} ⭐</div>
               </div>
               <span className="chev">›</span>
@@ -160,12 +162,12 @@ export default function Tasks() {
           ))}
       </section>
 
-      {edit && <TaskForm task={edit} onClose={() => setEdit(null)} />}
+      {edit && <TaskForm task={edit} areas={data.areas} onClose={() => setEdit(null)} />}
     </div>
   )
 }
 
-function TaskForm({ task, onClose }) {
+function TaskForm({ task, areas, onClose }) {
   const { members, me } = useApp()
   const [f, setF] = useState({
     title: task.title || '',
@@ -174,6 +176,7 @@ function TaskForm({ task, onClose }) {
     assigned_to: task.assigned_to || '',
     recurrence: task.recurrence || 'none',
     due_date: task.due_date || '',
+    area_id: task.area_id || '',
   })
   const [err, setErr] = useState('')
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value })
@@ -187,6 +190,7 @@ function TaskForm({ task, onClose }) {
       assigned_to: f.assigned_to || null,
       recurrence: f.recurrence,
       due_date: f.due_date || null,
+      area_id: f.area_id || null,
     }
     const { error } = task.id
       ? await supabase.from('tasks').update(row).eq('id', task.id)
@@ -215,6 +219,15 @@ function TaskForm({ task, onClose }) {
             </select>
           </label>
         </div>
+        <label>Atsakomybės sritis
+          <select value={f.area_id} onChange={(e) => {
+            const a = areas.find((x) => x.id === e.target.value)
+            setF({ ...f, area_id: e.target.value, assigned_to: a?.owner_id || f.assigned_to })
+          }}>
+            <option value="">— be srities —</option>
+            {areas.map((a) => <option key={a.id} value={a.id}>{(a.icon || '') + ' ' + a.name}</option>)}
+          </select>
+        </label>
         <div className="two">
           <label>Kam
             <select value={f.assigned_to} onChange={set('assigned_to')}>

@@ -7,6 +7,7 @@ import Tasks from './pages/Tasks.jsx'
 import Rewards from './pages/Rewards.jsx'
 import Shopping from './pages/Shopping.jsx'
 import Family from './pages/Family.jsx'
+import Areas from './pages/Areas.jsx'
 
 const Ctx = createContext(null)
 export const useApp = () => useContext(Ctx)
@@ -64,6 +65,7 @@ function Signed({ session }) {
 
 const TABS = [
   { id: 'tasks', label: 'Užduotys', icon: '✅' },
+  { id: 'areas', label: 'Atsakomybės', icon: '📋' },
   { id: 'rewards', label: 'Prizai', icon: '🎁' },
   { id: 'shopping', label: 'Pirkiniai', icon: '🛒' },
   { id: 'family', label: 'Šeima', icon: '👪' },
@@ -109,6 +111,7 @@ function Shell() {
       </header>
       <main className="content">
         {tab === 'tasks' && <Tasks />}
+        {tab === 'areas' && <Areas />}
         {tab === 'rewards' && <Rewards />}
         {tab === 'shopping' && <Shopping />}
         {tab === 'family' && <Family />}

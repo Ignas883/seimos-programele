@@ -4,7 +4,7 @@ import { useLive, q } from '../hooks'
 import { useApp } from '../App.jsx'
 import { Modal, Empty } from '../components/ui.jsx'
 import { haptic, confetti } from '../fx'
-import { holidays, birthdays, freeDayIdeas } from '../holidays'
+import { holidays, birthdays } from '../holidays'
 
 const ICONS = [
   ['📌', 'Kita'], ['🎂', 'Gimtadienis'], ['🎉', 'Šventė'], ['✈️', 'Kelionė'], ['🏫', 'Mokykla'],
@@ -61,7 +61,6 @@ export default function Calendar() {
   const dayEvents = events.filter((e) => onDay(e, day))
   const upcoming = confirmed.filter((e) => (e.end_date || e.start_date) >= today).slice(0, 6)
   const canEdit = (e) => isParent || e.created_by === me.id
-  const ideas = freeDayIdeas(events)
 
   const shift = (n) => { haptic(6); setMonth(new Date(month.getFullYear(), month.getMonth() + n, 1)) }
   const goTo = (ds) => { setDay(ds); const d = parse(ds); setMonth(new Date(d.getFullYear(), d.getMonth(), 1)) }
@@ -175,25 +174,6 @@ export default function Calendar() {
         {dayEvents.length === 0 && !hol[day] && !bdays[day] && <Empty text="Šią dieną įvykių nėra" />}
         {dayEvents.map((e) => <EventRow key={e.id} e={e} name={name} isParent={isParent} onClick={() => canEdit(e) && setEdit(e)} />)}
       </section>
-
-      {ideas.length > 0 && (
-        <section>
-          <h2>✨ Idėjos laisvalaikiui</h2>
-          {ideas.map((f) => (
-            <div className="idea" key={f.date}>
-              <div className="sub cap">{shortDate(f.date)} – laisva diena{f.holiday ? ' (' + f.holiday.name + ')' : ''}</div>
-              <div className="chips">
-                {f.ideas.map(([icon, title]) => (
-                  <span className="chip" key={title}>
-                    <button type="button" onClick={() => setEdit({ start_date: f.date, status: 'proposed', title, icon })}>{icon} {title}</button>
-                  </span>
-                ))}
-              </div>
-            </div>
-          ))}
-          <p className="muted small">Paspauskite idėją – ji taps pasiūlymu, už kurį šeima galės balsuoti.</p>
-        </section>
-      )}
 
       <section>
         <h2>Artimiausi</h2>

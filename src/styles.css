@@ -178,3 +178,79 @@ label > input, label > select, label > textarea { color: var(--ink); font-size: 
 }
 .resp-card.me { border-color: var(--brand); box-shadow: inset 3px 0 0 var(--brand); }
 .resp-card .resp-area > div { flex: 1; }
+
+/* ===== Interaktyvumas ir animacijos ===== */
+button { transition: transform .12s ease, background-color .2s, box-shadow .2s; }
+button:active:not(:disabled) { transform: scale(.94); }
+.item { transition: transform .15s ease, opacity .3s, box-shadow .2s; animation: item-in .35s ease both; }
+.item:active { transform: scale(.985); }
+.page section .item:nth-child(2) { animation-delay: .03s } .page section .item:nth-child(3) { animation-delay: .06s }
+.page section .item:nth-child(4) { animation-delay: .09s } .page section .item:nth-child(5) { animation-delay: .12s }
+.page section .item:nth-child(n+6) { animation-delay: .15s }
+@keyframes item-in { from { opacity: 0; transform: translateY(8px) } to { opacity: 1; transform: none } }
+.tab-anim { animation: tab-in .28s ease both; }
+@keyframes tab-in { from { opacity: 0; transform: translateX(10px) } to { opacity: 1; transform: none } }
+.tabs button .ti { transition: transform .2s cubic-bezier(.3,1.6,.5,1); }
+.tabs button.on .ti { transform: translateY(-2px) scale(1.15); }
+.tabs button.on::after { content: ''; display: block; width: 18px; height: 3px; border-radius: 2px; background: var(--brand); margin-top: 2px; animation: grow .25s ease; }
+@keyframes grow { from { width: 0 } }
+.sheet { animation: sheet-up .28s cubic-bezier(.2,.9,.3,1.1) both; }
+.overlay { animation: fade .2s ease both; }
+@keyframes sheet-up { from { transform: translateY(40px); opacity: 0 } to { transform: none; opacity: 1 } }
+@keyframes fade { from { opacity: 0 } }
+.points { transition: transform .2s; }
+.points.bump { transform: scale(1.2); background: rgba(255,255,255,.32); }
+button.pop:not(:disabled) { animation: pulse 2.4s ease-in-out infinite; }
+@keyframes pulse { 0%,100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--brand) 45%, transparent) } 50% { box-shadow: 0 0 0 7px transparent } }
+.pill.done, .pill.wait { animation: pill-in .35s cubic-bezier(.3,1.6,.5,1) both; }
+@keyframes pill-in { from { transform: scale(.5); opacity: 0 } }
+.item.check input[type=checkbox] { transition: transform .15s; }
+.item.check input[type=checkbox]:active { transform: scale(1.3); }
+
+.fx-canvas { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 50; }
+.fx-float {
+  position: fixed; z-index: 51; pointer-events: none; font-weight: 800; font-size: 1.3rem; color: var(--accent);
+  text-shadow: 0 1px 0 #fff; transform: translateX(-50%); animation: float-up 1.3s ease-out forwards;
+}
+@keyframes float-up { 0% { opacity: 0; transform: translate(-50%, 6px) scale(.7) } 15% { opacity: 1; transform: translate(-50%, 0) scale(1.15) } 100% { opacity: 0; transform: translate(-50%, -60px) scale(1) } }
+
+/* ===== Žaidimo kortelė ===== */
+.game {
+  background: linear-gradient(135deg, color-mix(in srgb, var(--brand) 14%, var(--card)), var(--card));
+  border: 1px solid var(--line); border-radius: 18px; padding: .9rem; display: grid; gap: .7rem;
+}
+.game-top { display: flex; align-items: center; gap: .8rem; }
+.lvl {
+  --p: 0; width: 54px; height: 54px; border-radius: 50%; flex: none; display: grid; place-items: center;
+  background: conic-gradient(var(--brand) calc(var(--p) * 360deg), var(--line) 0);
+}
+.lvl span { width: 44px; height: 44px; border-radius: 50%; background: var(--card); display: grid; place-items: center; font-weight: 800; font-size: 1.25rem; color: var(--brand); }
+.bar { height: 8px; background: var(--line); border-radius: 4px; overflow: hidden; margin-top: 5px; }
+.bar span { display: block; height: 100%; background: var(--brand); border-radius: 4px; transition: width .8s cubic-bezier(.2,.9,.3,1); }
+.bar.accent span { background: linear-gradient(90deg, var(--accent), #f2b134); }
+.streak { display: grid; justify-items: center; line-height: 1; opacity: .45; filter: grayscale(1); }
+.streak.on { opacity: 1; filter: none; }
+.streak .flame { font-size: 1.6rem; }
+.streak.on .flame { animation: flicker 1.6s ease-in-out infinite; display: inline-block; }
+@keyframes flicker { 0%,100% { transform: scale(1) rotate(-3deg) } 50% { transform: scale(1.12) rotate(3deg) } }
+.next-prize { font-size: .9rem; }
+.next-prize.ready { background: color-mix(in srgb, var(--accent) 15%, transparent); padding: .5rem .7rem; border-radius: 10px; font-weight: 600; animation: pill-in .4s both; }
+.badges { display: flex; align-items: center; gap: .25rem; background: none; border: none; padding: 0; font-size: 1.25rem; }
+.badges span { filter: grayscale(1); opacity: .3; transition: transform .2s; }
+.badges span.got { filter: none; opacity: 1; }
+.badges small { margin-left: auto; font-size: .8rem; color: var(--muted); }
+.badge-list { display: grid; gap: .5rem; margin-bottom: .8rem; }
+.badge-item { display: flex; gap: .7rem; align-items: center; padding: .55rem .7rem; border: 1px solid var(--line); border-radius: 12px; opacity: .55; }
+.badge-item.got { opacity: 1; border-color: var(--brand); }
+.badge-item .bi { font-size: 1.7rem; }
+.badge-item:not(.got) .bi { filter: grayscale(1); }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+
+/* Privačios (tik tėvų) užduotys */
+.private-sec { background: color-mix(in srgb, #b05c8a 8%, transparent); border: 1px dashed color-mix(in srgb, #b05c8a 40%, transparent); border-radius: 16px; padding: .8rem; }
+.item.private { border-color: color-mix(in srgb, #b05c8a 35%, var(--line)); }
+.switch { display: flex; align-items: center; gap: .6rem; color: var(--ink); font-size: .95rem; }
+.switch input { width: 20px; height: 20px; accent-color: #b05c8a; }

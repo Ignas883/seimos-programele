@@ -3,6 +3,7 @@ import { supabase, errText } from '../supabase'
 import { useLive, q } from '../hooks'
 import { useApp } from '../App.jsx'
 import { Modal, Empty, fmtDate } from '../components/ui.jsx'
+import { celebrateFrom, haptic, confetti } from '../fx'
 
 export default function Rewards() {
   const { me, members, isParent } = useApp()
@@ -30,8 +31,9 @@ export default function Rewards() {
   const myPendingIds = new Set(pending.filter((r) => r.member_id === me.id).map((r) => r.reward_id))
   const ledger = isParent ? data.ledger : data.ledger.filter((l) => l.member_id === me.id)
 
-  async function request(r) {
+  async function request(r, ev) {
     setErr('')
+    celebrateFrom(ev, '🎁', true)
     const { error } = await supabase.from('reward_requests').insert({ reward_id: r.id, member_id: me.id })
     if (error) setErr(errText(error))
   }
@@ -42,7 +44,8 @@ export default function Rewards() {
       .from('reward_requests')
       .update({ status, reviewed_by: me.id, reviewed_at: new Date().toISOString() })
       .eq('id', r.id)
-    if (error) setErr(errText(error))
+    if (error) return setErr(errText(error))
+    if (status === 'approved') { haptic([20, 40, 20]); confetti({ count: 80 }) } else haptic(30)
   }
 
   return (
@@ -84,7 +87,7 @@ export default function Rewards() {
               {waiting ? (
                 <span className="pill wait">Laukia</span>
               ) : (
-                <button className="primary sm" disabled={!enough} onClick={() => request(r)}>
+                <button className="primary sm" disabled={!enough} onClick={(e) => request(r, e)}>
                   {enough ? 'Noriu' : `Trūksta ${r.cost_points - myBalance}`}
                 </button>
               )}

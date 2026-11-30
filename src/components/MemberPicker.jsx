@@ -2,8 +2,9 @@ import React from 'react'
 import { useApp } from '../App.jsx'
 
 // Kelių narių pasirinkimas „žetonais“. highlight – rekomenduojami (pvz. srities nariai)
-export default function MemberPicker({ value, onChange, highlight = [], disabled = false }) {
-  const { members } = useApp()
+export default function MemberPicker({ value, onChange, highlight = [], disabled = false, only = null }) {
+  const { members: all } = useApp()
+  const members = only ? all.filter((m) => only.includes(m.member_id)) : all
   const toggle = (id) => onChange(value.includes(id) ? value.filter((x) => x !== id) : [...value, id])
   return (
     <div className="mpick">

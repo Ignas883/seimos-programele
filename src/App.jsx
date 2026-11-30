@@ -1,4 +1,5 @@
-import React, { createContext, useContext, useEffect, useState } from 'react'
+import React, { createContext, useContext, useEffect, useRef, useState } from 'react'
+import { haptic, confetti, floatText } from './fx'
 import { supabase } from './supabase'
 import { useLive, q } from './hooks'
 import Auth from './pages/Auth.jsx'
@@ -90,6 +91,7 @@ function Shell() {
   )
 
   const go = (t) => {
+    if (t !== tab) haptic(6)
     setTab(t)
     try { localStorage.setItem('tab', t) } catch { /* nieko */ }
   }
@@ -107,9 +109,9 @@ function Shell() {
           <div className="fam">{family.name}</div>
           <div className="hello">Labas, {me.display_name}!</div>
         </div>
-        <div className="points" title="Mano taškai">⭐ {myBalance}</div>
+        <Points value={myBalance} />
       </header>
-      <main className="content">
+      <main className="content tab-anim" key={tab}>
         {tab === 'tasks' && <Tasks />}
         {tab === 'areas' && <Areas />}
         {tab === 'rewards' && <Rewards />}
@@ -126,4 +128,37 @@ function Shell() {
       </nav>
     </div>
   )
+}
+
+// Taškų skaitiklis: animuotai „prisuka“ skaičių ir švenčia, kai taškų padaugėja
+function Points({ value }) {
+  const [shown, setShown] = useState(value)
+  const [bump, setBump] = useState(false)
+  const prev = useRef(value)
+  const el = useRef(null)
+
+  useEffect(() => {
+    const from = prev.current
+    prev.current = value
+    if (from === value) return
+    if (value > from) {
+      const r = el.current?.getBoundingClientRect()
+      haptic([20, 40, 20])
+      confetti({ x: r ? r.left + r.width / 2 : undefined, y: r ? r.bottom : 60, count: 70, stars: true })
+      if (r) floatText(`+${value - from} ⭐`, r.left, r.bottom + 4)
+    }
+    setBump(true)
+    const t0 = performance.now()
+    let raf
+    const step = (t) => {
+      const k = Math.min(1, (t - t0) / 700)
+      setShown(Math.round(from + (value - from) * (1 - Math.pow(1 - k, 3))))
+      if (k < 1) raf = requestAnimationFrame(step)
+      else setBump(false)
+    }
+    raf = requestAnimationFrame(step)
+    return () => cancelAnimationFrame(raf)
+  }, [value])
+
+  return <div ref={el} className={'points' + (bump ? ' bump' : '')} title="Mano taškai">⭐ {shown}</div>
 }

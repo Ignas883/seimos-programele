@@ -4,6 +4,8 @@ import { useLive, q } from '../hooks'
 import { useApp } from '../App.jsx'
 import { Modal, Empty, fmtDate } from '../components/ui.jsx'
 import MemberPicker from '../components/MemberPicker.jsx'
+import GameCard from '../components/GameCard.jsx'
+import { celebrateFrom, haptic, confetti } from '../fx'
 
 const REC = { none: 'Vienkartinė', daily: 'Kasdien', weekly: 'Kas savaitę' }
 
@@ -84,13 +86,16 @@ export default function Tasks() {
     return 'open'
   }
 
-  const mine = data.tasks.filter((t) => {
+  const publicTasks = data.tasks.filter((t) => !t.is_private)
+  const privateTasks = data.tasks.filter((t) => t.is_private)
+  const mine = publicTasks.filter((t) => {
     const el = eligible(t)
     return !el || el.includes(me.id)
   })
 
-  async function complete(task) {
+  async function complete(task, ev) {
     setErr('')
+    celebrateFrom(ev, task.is_private ? '💞' : `+${task.points} ⭐`)
     const { error } = await supabase.from('task_completions').insert({ task_id: task.id, member_id: me.id })
     if (error) setErr(errText(error))
   }
@@ -102,6 +107,7 @@ export default function Tasks() {
       .update({ status, reviewed_by: me.id, reviewed_at: new Date().toISOString() })
       .eq('id', c.id)
     if (error) return setErr(errText(error))
+    if (status === 'approved') { haptic([15, 30, 15]); confetti({ count: 50 }) } else haptic(30)
     const t = taskById(c.task_id)
     if (status === 'approved' && t && t.recurrence === 'none' && assigneesOf(t.id).length) {
       await supabase.from('tasks').update({ is_active: false }).eq('id', t.id)
@@ -112,6 +118,8 @@ export default function Tasks() {
     <div className="page">
       {err && <div className="note err">{err}</div>}
 
+      <GameCard />
+
       {isParent && data.pending.length > 0 && (
         <section>
           <h2>Laukia patvirtinimo</h2>
@@ -121,9 +129,10 @@ export default function Tasks() {
             return (
               <div className="item" key={c.id}>
                 <div className="grow">
-                  <div className="title">{t?.title || 'Užduotis'}</div>
+                  <div className="title">{t?.is_private ? '🔒 ' : ''}{t?.title || 'Užduotis'}</div>
                   <div className="sub">
-                    {joint ? whoLabel(t) + ' (kartu)' : name(c.member_id)} · {fmtDate(c.completed_at)} · +{c.points} ⭐{joint ? ' kiekvienam' : ''}
+                    {joint ? whoLabel(t) + ' (kartu)' : name(c.member_id)} · {fmtDate(c.completed_at)}
+                    {t?.is_private ? '' : ` · +${c.points} ⭐${joint ? ' kiekvienam' : ''}`}
                   </div>
                 </div>
                 <button className="ok" onClick={() => review(c, 'approved')}>✓</button>
@@ -150,7 +159,7 @@ export default function Tasks() {
                 </div>
                 {t.description && <div className="desc">{t.description}</div>}
               </div>
-              {st === 'open' && <button className="primary sm" onClick={() => complete(t)}>Atlikau</button>}
+              {st === 'open' && <button className="primary sm pop" onClick={(e) => complete(t, e)}>Atlikau</button>}
               {st === 'pending' && <span className="pill wait">Laukia</span>}
               {st === 'approved' && <span className="pill done">Atlikta</span>}
               {st === 'taken' && <span className="pill">Paimta</span>}
@@ -160,12 +169,39 @@ export default function Tasks() {
       </section>
 
       {isParent && (
+        <section className="private-sec">
+          <div className="row-between">
+            <h2>🔒 Tik tėvams</h2>
+            <button className="sm" onClick={() => setEdit({ is_private: true })}>+ Nauja</button>
+          </div>
+          <p className="muted small">Šias užduotis matote tik jūs su sutuoktiniu. Vaikas jų nemato, taškai už jas neskiriami, o pranešimuose rodoma tik „privati užduotis“.</p>
+          {privateTasks.length === 0 && <Empty text="Privačių užduočių nėra" />}
+          {privateTasks.map((t) => {
+            const st = stateFor(t)
+            return (
+              <div className={'item private ' + (st !== 'open' ? 'dim' : '')} key={t.id}>
+                <div className="grow" onClick={() => setEdit(t)}>
+                  <div className="title">{t.title}</div>
+                  <div className="sub">{whoLabel(t)} · {REC[t.recurrence]}{t.due_date ? ' · iki ' + fmtDate(t.due_date) : ''}</div>
+                  {t.description && <div className="desc">{t.description}</div>}
+                </div>
+                {st === 'open' && <button className="sm" onClick={(e) => complete(t, e)}>Atlikta</button>}
+                {st === 'pending' && <span className="pill wait">Laukia</span>}
+                {st === 'approved' && <span className="pill done">✓</span>}
+                {st === 'taken' && <span className="pill">✓</span>}
+              </div>
+            )
+          })}
+        </section>
+      )}
+
+      {isParent && (
         <section>
           <div className="row-between">
             <h2>Visos užduotys</h2>
             <button className="primary sm" onClick={() => setEdit({})}>+ Nauja</button>
           </div>
-          {data.tasks.map((t) => (
+          {publicTasks.map((t) => (
             <div className="item" key={t.id} onClick={() => setEdit(t)}>
               <div className="grow">
                 <div className="title">{areaIcon(t.area_id)}{t.title}</div>
@@ -218,11 +254,14 @@ function TaskForm({ task, areas, areaMembersOf, initialAssignees, onClose }) {
     recurrence: task.recurrence || 'none',
     due_date: task.due_date || '',
     area_id: task.area_id || '',
+    is_private: !!task.is_private,
   })
   const [who, setWho] = useState(initialAssignees)
   const [err, setErr] = useState('')
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value })
   const areaMembers = f.area_id ? areaMembersOf(f.area_id) : []
+  const { members } = useApp()
+  const parentsOnly = members.filter((m) => m.role === 'parent').map((m) => m.member_id)
 
   async function save(e) {
     e.preventDefault()
@@ -233,8 +272,10 @@ function TaskForm({ task, areas, areaMembersOf, initialAssignees, onClose }) {
       points: Number(f.points) || 0,
       recurrence: f.recurrence,
       due_date: f.due_date || null,
-      area_id: f.area_id || null,
+      area_id: f.is_private ? null : f.area_id || null,
+      is_private: f.is_private,
     }
+    if (f.is_private) row.points = 0
     let id = task.id
     if (id) {
       const { error } = await supabase.from('tasks').update(row).eq('id', id)
@@ -267,17 +308,22 @@ function TaskForm({ task, areas, areaMembersOf, initialAssignees, onClose }) {
   return (
     <Modal title={task.id ? 'Redaguoti užduotį' : 'Nauja užduotis'} onClose={onClose}>
       <form onSubmit={save} className="form">
+        <label className="switch">
+          <input type="checkbox" checked={f.is_private}
+            onChange={(e) => { setF({ ...f, is_private: e.target.checked }); if (e.target.checked) setWho(who.filter((m) => parentsOnly.includes(m))) }} />
+          <span>🔒 Tik tėvams (vaikas nematys)</span>
+        </label>
         <label>Pavadinimas<input required maxLength={120} value={f.title} onChange={set('title')} placeholder="pvz. Nugrėbti lapus" /></label>
         <label>Aprašymas<textarea rows={2} value={f.description} onChange={set('description')} /></label>
-        <label>Atsakomybės sritis
+        {!f.is_private && <label>Atsakomybės sritis
           <select value={f.area_id} onChange={set('area_id')}>
             <option value="">— be srities —</option>
             {areas.map((a) => <option key={a.id} value={a.id}>{(a.icon || '') + ' ' + a.name}</option>)}
           </select>
-        </label>
+        </label>}
         <div>
           <div className="muted small" style={{ marginBottom: 6 }}>Kas atlieka</div>
-          <MemberPicker value={who} onChange={setWho} highlight={areaMembers} />
+          <MemberPicker value={who} onChange={setWho} highlight={areaMembers} only={f.is_private ? parentsOnly : null} />
           <div className="muted small" style={{ marginTop: 6 }}>
             {who.length === 0
               ? (areaMembers.length ? 'Nepasirinkus – gali atlikti bet kuris srities atsakingasis.' : 'Nepasirinkus – gali atlikti bet kas.')
@@ -287,7 +333,7 @@ function TaskForm({ task, areas, areaMembersOf, initialAssignees, onClose }) {
           </div>
         </div>
         <div className="two">
-          <label>Taškai<input type="number" min={0} max={10000} value={f.points} onChange={set('points')} /></label>
+          {!f.is_private && <label>Taškai<input type="number" min={0} max={10000} value={f.points} onChange={set('points')} /></label>}
           <label>Kartojimas
             <select value={f.recurrence} onChange={set('recurrence')}>
               {Object.entries(REC).map(([k, v]) => <option key={k} value={k}>{v}</option>)}

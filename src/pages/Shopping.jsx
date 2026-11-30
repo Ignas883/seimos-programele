@@ -3,6 +3,7 @@ import { supabase, errText } from '../supabase'
 import { useLive, q } from '../hooks'
 import { useApp } from '../App.jsx'
 import { Empty } from '../components/ui.jsx'
+import { haptic } from '../fx'
 
 const CATS = ['Maistas', 'Buitis', 'Higiena', 'Vaikui', 'Katinui', 'Kita']
 
@@ -53,6 +54,7 @@ export default function Shopping() {
   }
 
   async function toggle(it) {
+    haptic(it.is_bought ? 8 : [8, 30, 8])
     await supabase.from('shopping_items').update(
       it.is_bought
         ? { is_bought: false, bought_by: null, bought_at: null }

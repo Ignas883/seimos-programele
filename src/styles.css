@@ -254,3 +254,31 @@ button.pop:not(:disabled) { animation: pulse 2.4s ease-in-out infinite; }
 .item.private { border-color: color-mix(in srgb, #b05c8a 35%, var(--line)); }
 .switch { display: flex; align-items: center; gap: .6rem; color: var(--ink); font-size: .95rem; }
 .switch input { width: 20px; height: 20px; accent-color: #b05c8a; }
+
+/* 6 skirtukai telefone */
+.tabs button { font-size: .62rem; letter-spacing: -.01em; min-width: 0; }
+.tabs .ti { font-size: 1.25rem; }
+
+/* Kalendorius */
+.cal { padding: .7rem; }
+.cal-head { margin-bottom: .3rem; }
+.cal-head .link { font-size: 1.6rem; padding: 0 .8rem; line-height: 1; }
+.cal-title { text-transform: capitalize; font-size: 1.05rem; }
+.cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; }
+.cal-wd { text-align: center; font-size: .72rem; color: var(--muted); padding: .2rem 0; }
+.cal-day {
+  aspect-ratio: 1 / 1; border: none; background: none; border-radius: 10px; padding: 0;
+  display: grid; grid-template-rows: 1fr auto; justify-items: center; align-items: center; font-weight: 500;
+}
+.cal-day.out { opacity: .35; }
+.cal-day.today span:first-child { color: var(--accent); font-weight: 800; }
+.cal-day.sel { background: var(--brand); color: var(--brand-ink); }
+.cal-day.sel.today span:first-child { color: var(--brand-ink); }
+.dots { display: flex; gap: 2px; height: 6px; margin-bottom: 4px; }
+.dots i { width: 5px; height: 5px; border-radius: 50%; background: var(--accent); }
+.dots i.hidden { background: #b05c8a; }
+.cal-day.sel .dots i { background: var(--brand-ink); }
+.cap::first-letter { text-transform: uppercase; }
+.item.event .ev-icon { font-size: 1.5rem; flex: none; }
+.item.hidden-ev { border-style: dashed; border-color: color-mix(in srgb, #b05c8a 45%, var(--line)); }
+.switch.vis span { font-weight: 600; }

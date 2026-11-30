@@ -4,6 +4,7 @@ import { useLive, q } from '../hooks'
 import { useApp } from '../App.jsx'
 import { Modal, fmtDate } from '../components/ui.jsx'
 import Notifications from '../components/Notifications.jsx'
+import ThemePicker from '../components/ThemePicker.jsx'
 
 export default function Family() {
   const { me, members, family, isParent, session } = useApp()
@@ -80,6 +81,8 @@ export default function Family() {
           ))}
         </section>
       )}
+
+      <ThemePicker />
 
       <Notifications />
 

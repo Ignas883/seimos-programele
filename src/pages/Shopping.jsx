@@ -6,6 +6,9 @@ import { Empty } from '../components/ui.jsx'
 
 const CATS = ['Maistas', 'Buitis', 'Higiena', 'Vaikui', 'Kita']
 
+// Paieška be lietuviškų raidžių skirtumų: „sur“ randa „sūris“
+const norm = (t) => (t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim()
+
 export default function Shopping() {
   const { me, members } = useApp()
   const [name, setName] = useState('')
@@ -14,22 +17,39 @@ export default function Shopping() {
   const [err, setErr] = useState('')
   const who = (id) => members.find((m) => m.member_id === id)?.display_name || ''
 
+  const [focus, setFocus] = useState(false)
   const { data } = useLive(
     () => q(supabase.from('shopping_items').select('*').order('is_bought').order('created_at', { ascending: false })),
     ['shopping_items'],
     []
   )
+  const { data: history } = useLive(
+    () => q(supabase.from('shopping_history').select('*').order('uses', { ascending: false }).order('last_used', { ascending: false }).limit(300)),
+    ['shopping_items'],
+    []
+  )
+
+  async function insertItem(row) {
+    setErr('')
+    const { error } = await supabase.from('shopping_items').insert({ ...row, added_by: me.id })
+    if (error) { setErr(errText(error)); return false }
+    return true
+  }
 
   async function add(e) {
     e.preventDefault()
     if (!name.trim()) return
-    setErr('')
-    const { error } = await supabase.from('shopping_items').insert({
-      name: name.trim(), quantity: qty.trim() || null, category: cat, added_by: me.id,
-    })
-    if (error) return setErr(errText(error))
-    setName('')
-    setQty('')
+    const ok = await insertItem({ name: name.trim(), quantity: qty.trim() || null, category: cat })
+    if (ok) { setName(''); setQty('') }
+  }
+
+  async function pick(h) {
+    const ok = await insertItem({ name: h.name, quantity: qty.trim() || h.quantity || null, category: h.category || cat })
+    if (ok) { setName(''); setQty('') }
+  }
+
+  async function forget(h) {
+    await supabase.from('shopping_history').delete().eq('id', h.id)
   }
 
   async function toggle(it) {
@@ -51,19 +71,42 @@ export default function Shopping() {
 
   if (!data) return <div className="muted">Kraunama…</div>
   const toBuy = data.filter((i) => !i.is_bought)
+  const inList = new Set(toBuy.map((i) => norm(i.name)))
+  const term = norm(name)
+  const suggestions = (history || [])
+    .filter((h) => !inList.has(norm(h.name)))
+    .filter((h) => !term || norm(h.name).split(/\s+/).some((w) => w.startsWith(term)) || norm(h.name).startsWith(term))
+    .slice(0, term ? 6 : 8)
+  const showSugg = (focus || term) && suggestions.length > 0
   const bought = data.filter((i) => i.is_bought)
   const groups = CATS.concat([...new Set(toBuy.map((i) => i.category || 'Kita'))].filter((c) => !CATS.includes(c)))
 
   return (
     <div className="page">
       <form className="card addrow" onSubmit={add}>
-        <input placeholder="Ką nupirkti?" value={name} onChange={(e) => setName(e.target.value)} />
+        <input placeholder="Ką nupirkti?" value={name} onChange={(e) => setName(e.target.value)}
+          onFocus={() => setFocus(true)} onBlur={() => setTimeout(() => setFocus(false), 200)} autoComplete="off" />
         <input placeholder="Kiekis" value={qty} onChange={(e) => setQty(e.target.value)} className="qty" />
         <select value={cat} onChange={(e) => setCat(e.target.value)}>
           {CATS.map((c) => <option key={c}>{c}</option>)}
         </select>
         <button className="primary">+</button>
       </form>
+      {showSugg && (
+        <div className="sugg">
+          <div className="muted small">{term ? 'Siūlymai' : 'Dažnai perkama'} – paspauskite, kad pridėtumėte</div>
+          <div className="chips">
+            {suggestions.map((h) => (
+              <span className="chip" key={h.id}>
+                <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => pick(h)}>
+                  {h.name}{h.quantity ? <span className="muted"> · {h.quantity}</span> : null}
+                </button>
+                <button type="button" className="x" aria-label="Pamiršti" onMouseDown={(e) => e.preventDefault()} onClick={() => forget(h)}>×</button>
+              </span>
+            ))}
+          </div>
+        </div>
+      )}
       {err && <div className="note err">{err}</div>}
 
       {toBuy.length === 0 && <Empty text="Sąrašas tuščias 🛒" />}

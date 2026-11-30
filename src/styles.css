@@ -158,3 +158,10 @@ label > input, label > select, label > textarea { color: var(--ink); font-size: 
 .icons button { width: 42px; height: 42px; padding: 0; font-size: 1.3rem; }
 .icons button.on { border-color: var(--brand); background: color-mix(in srgb, var(--brand) 15%, transparent); }
 .tabs button span:last-child { white-space: nowrap; }
+
+/* Pirkinių siūlymai */
+.sugg { margin: -.3rem 0 1rem; display: grid; gap: .4rem; }
+.chips { display: flex; flex-wrap: wrap; gap: .4rem; }
+.chip { display: inline-flex; align-items: center; background: var(--card); border: 1px solid var(--line); border-radius: 999px; overflow: hidden; }
+.chip button { border: none; border-radius: 0; background: none; padding: .45rem .3rem .45rem .8rem; font-weight: 500; font-size: .92rem; }
+.chip button.x { padding: .45rem .7rem .45rem .35rem; color: var(--muted); font-size: 1rem; }

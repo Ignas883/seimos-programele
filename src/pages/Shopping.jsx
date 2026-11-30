@@ -4,7 +4,7 @@ import { useLive, q } from '../hooks'
 import { useApp } from '../App.jsx'
 import { Empty } from '../components/ui.jsx'
 
-const CATS = ['Maistas', 'Buitis', 'Higiena', 'Vaikui', 'Kita']
+const CATS = ['Maistas', 'Buitis', 'Higiena', 'Vaikui', 'Katinui', 'Kita']
 
 // Paieška be lietuviškų raidžių skirtumų: „sur“ randa „sūris“
 const norm = (t) => (t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim()

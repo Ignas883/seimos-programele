@@ -109,7 +109,7 @@ function Shell() {
       <header className="top">
         <div>
           <div className="fam">{family.name}</div>
-          <div className="hello">Labas, {me.display_name}!</div>
+          <div className="hello">Labas, {me.display_name}! <span className="wave">👋</span></div>
         </div>
         <Points value={myBalance} />
       </header>

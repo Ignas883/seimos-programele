@@ -6,10 +6,10 @@ export function haptic(pattern = 12) {
   try { navigator.vibrate?.(pattern) } catch { /* nepalaikoma */ }
 }
 
-const COLORS = ['#2f6f5e', '#4fa58c', '#e2725b', '#f2b134', '#6c8cd5', '#e86fa3']
+const COLORS = ['#e46f55', '#f4a261', '#f6c177', '#ff8fa3', '#8cc084', '#ffd6a5']
 
 export function confetti({ x = window.innerWidth / 2, y = window.innerHeight / 2.5, count = 90, stars = false } = {}) {
-  if (reduced()) return
+  if (reduced()) count = Math.round(count / 2)
   const c = document.createElement('canvas')
   const dpr = window.devicePixelRatio || 1
   c.width = window.innerWidth * dpr
@@ -57,7 +57,6 @@ export function confetti({ x = window.innerWidth / 2, y = window.innerHeight / 2
 }
 
 export function floatText(text, x, y) {
-  if (reduced()) return
   const el = document.createElement('div')
   el.className = 'fx-float'
   el.textContent = text
@@ -75,4 +74,21 @@ export function celebrateFrom(ev, text, big = false) {
   haptic(big ? [20, 40, 30] : 15)
   confetti({ x, y, count: big ? 140 : 60, stars: true })
   if (text) floatText(text, x, y - 10)
+}
+
+// Bangelės efektas visiems mygtukams
+export function initRipple() {
+  document.addEventListener('pointerdown', (ev) => {
+    const b = ev.target.closest?.('button')
+    if (!b || b.disabled) return
+    const r = b.getBoundingClientRect()
+    const size = Math.max(r.width, r.height)
+    const s = document.createElement('span')
+    s.className = 'ripple'
+    s.style.width = s.style.height = size + 'px'
+    s.style.left = ev.clientX - r.left - size / 2 + 'px'
+    s.style.top = ev.clientY - r.top - size / 2 + 'px'
+    b.appendChild(s)
+    setTimeout(() => s.remove(), 600)
+  }, { passive: true })
 }

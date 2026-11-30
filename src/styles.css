@@ -1,15 +1,16 @@
 :root {
-  --bg: #f6f4ef;
+  --bg: #fff6ee;
   --card: #ffffff;
-  --ink: #1f2a27;
-  --muted: #6b7672;
-  --line: #e6e2d9;
-  --brand: #2f6f5e;
+  --ink: #3b2a24;
+  --muted: #8f766c;
+  --line: #f1dfd2;
+  --brand: #e46f55;
+  --brand-2: #f4a261;
   --brand-ink: #ffffff;
-  --accent: #e2725b;
-  --ok: #2e8b57;
-  --wait: #c98a1a;
-  --bad: #c0453a;
+  --accent: #f4a261;
+  --ok: #5a9e6f;
+  --wait: #d18b1f;
+  --bad: #c8553d;
   --radius: 14px;
   font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   color: var(--ink);
@@ -18,8 +19,8 @@
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #141917; --card: #1d2421; --ink: #e9eeec; --muted: #9aa5a1;
-    --line: #2c3532; --brand: #4fa58c; --brand-ink: #0e1412;
+    --bg: #201816; --card: #2c221f; --ink: #f7ebe4; --muted: #b8a096;
+    --line: #3e302b; --brand: #f08a70; --brand-2: #f6b27a; --brand-ink: #2a1712;
   }
 }
 * { box-sizing: border-box; }
@@ -246,7 +247,7 @@ button.pop:not(:disabled) { animation: pulse 2.4s ease-in-out infinite; }
 .badge-item:not(.got) .bi { filter: grayscale(1); }
 
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation: none !important; transition: none !important; }
+  *, *::before, *::after { animation-duration: .2s !important; animation-iteration-count: 1 !important; transition-duration: .1s !important; }
 }
 
 /* Privačios (tik tėvų) užduotys */
@@ -307,3 +308,33 @@ button.pop:not(:disabled) { animation: pulse 2.4s ease-in-out infinite; }
 }
 .sheet .form { padding-bottom: 0; }
 .sheet .form > button.danger { border: none; margin: .4rem 0 1rem; }
+
+
+/* ===== Šiltas dizainas ir daugiau gyvumo ===== */
+body { background: radial-gradient(120% 60% at 100% 0%, color-mix(in srgb, var(--brand-2) 18%, transparent), transparent 60%), var(--bg); background-attachment: fixed; }
+.top {
+  background: linear-gradient(120deg, var(--brand), var(--brand-2), var(--brand));
+  background-size: 220% 100%; animation: sheen 9s ease-in-out infinite;
+  border-radius: 0 0 22px 22px; box-shadow: 0 6px 18px color-mix(in srgb, var(--brand) 30%, transparent);
+}
+@keyframes sheen { 0%,100% { background-position: 0% 0 } 50% { background-position: 100% 0 } }
+.hello .wave { display: inline-block; transform-origin: 70% 70%; animation: wave 2.4s ease-in-out 1s 2; }
+@keyframes wave { 0%,60%,100% { transform: rotate(0) } 10%,30% { transform: rotate(16deg) } 20%,40% { transform: rotate(-8deg) } }
+.item, .card, .game, .resp-card { box-shadow: 0 2px 8px color-mix(in srgb, var(--brand) 7%, transparent); }
+.item:hover { transform: translateY(-1px); box-shadow: 0 6px 16px color-mix(in srgb, var(--brand) 14%, transparent); }
+button.primary { background: linear-gradient(135deg, var(--brand), var(--brand-2)); box-shadow: 0 3px 10px color-mix(in srgb, var(--brand) 30%, transparent); }
+.game { background: linear-gradient(135deg, color-mix(in srgb, var(--brand-2) 22%, var(--card)), color-mix(in srgb, var(--brand) 10%, var(--card))); }
+.bar span { background: linear-gradient(90deg, var(--brand), var(--brand-2)); position: relative; overflow: hidden; }
+.bar span::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, rgba(255,255,255,.55), transparent); transform: translateX(-100%); animation: shimmer 2.6s ease-in-out infinite; }
+@keyframes shimmer { 60%,100% { transform: translateX(100%) } }
+@property --p { syntax: '<number>'; inherits: true; initial-value: 0; }
+.lvl { transition: --p 1.2s cubic-bezier(.2,.9,.3,1); animation: lvl-in 1.2s cubic-bezier(.2,.9,.3,1); }
+@keyframes lvl-in { from { --p: 0 } }
+.avatar { background: linear-gradient(135deg, var(--brand), var(--brand-2)); }
+.tabs { border-radius: 18px 18px 0 0; box-shadow: 0 -4px 16px color-mix(in srgb, var(--brand) 10%, transparent); }
+.cal-day.sel { background: linear-gradient(135deg, var(--brand), var(--brand-2)); }
+
+/* Bangelė paspaudus bet kurį mygtuką */
+button { position: relative; overflow: hidden; }
+.ripple { position: absolute; border-radius: 50%; pointer-events: none; background: currentColor; opacity: .25; transform: scale(0); animation: ripple .55s ease-out forwards; }
+@keyframes ripple { to { transform: scale(2.6); opacity: 0 } }

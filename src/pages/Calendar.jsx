@@ -18,7 +18,46 @@ const parse = (s) => { const [y, m, d] = s.split('-').map(Number); return new Da
 const hm = (t) => (t ? t.slice(0, 5) : '')
 const longDate = (s) => parse(s).toLocaleDateString('lt-LT', { weekday: 'long', month: 'long', day: 'numeric' })
 const shortDate = (s) => parse(s).toLocaleDateString('lt-LT', { weekday: 'short', month: 'short', day: 'numeric' })
-const onDay = (e, day) => e.start_date <= day && (e.end_date || e.start_date) >= day
+const DAY = 864e5
+const diffDays = (a, b) => Math.round((parse(a) - parse(b)) / DAY)
+const addDays = (s, n) => { const d = parse(s); d.setDate(d.getDate() + n); return iso(d) }
+export const REPEAT = {
+  none: 'Nesikartoja', daily: 'Kasdien', weekly: 'Kas savaitę', biweekly: 'Kas 2 savaites', monthly: 'Kas mėnesį', yearly: 'Kas metus',
+}
+
+// Ar šią dieną prasideda įvykio pasikartojimas?
+function startsOn(e, c) {
+  if (c < e.start_date) return false
+  if (e.recur_until && c > e.recur_until) return false
+  const rec = e.recurrence || 'none'
+  if (rec === 'none') return c === e.start_date
+  const n = diffDays(c, e.start_date)
+  if (rec === 'daily') return true
+  if (rec === 'weekly') return n % 7 === 0
+  if (rec === 'biweekly') return n % 14 === 0
+  const a = parse(c), b = parse(e.start_date)
+  if (rec === 'monthly') return a.getDate() === b.getDate()
+  if (rec === 'yearly') return a.getDate() === b.getDate() && a.getMonth() === b.getMonth()
+  return false
+}
+// Ar įvykis (ar jo pasikartojimas, įskaitant kelių dienų) vyksta nurodytą dieną?
+const duration = (e) => (e.end_date ? Math.max(0, diffDays(e.end_date, e.start_date)) : 0)
+const onDay = (e, day) => {
+  for (let k = 0; k <= duration(e); k++) if (startsOn(e, addDays(day, -k))) return true
+  return false
+}
+// Artimiausi pasikartojimai: [{ e, date }]
+function nextOccurrences(events, from, days = 90, max = 6) {
+  const out = []
+  for (let i = 0; i < days && out.length < max; i++) {
+    const d = addDays(from, i)
+    for (const e of events) {
+      if (out.length >= max) break
+      if (startsOn(e, d) || (i === 0 && onDay(e, d) && !startsOn(e, d))) out.push({ e, date: d })
+    }
+  }
+  return out
+}
 
 export default function Calendar() {
   const { members, isParent, me } = useApp()
@@ -59,7 +98,7 @@ export default function Calendar() {
   const confirmed = events.filter((e) => e.status !== 'proposed')
   const proposals = events.filter((e) => e.status === 'proposed' && (e.end_date || e.start_date) >= today)
   const dayEvents = events.filter((e) => onDay(e, day))
-  const upcoming = confirmed.filter((e) => (e.end_date || e.start_date) >= today).slice(0, 6)
+  const upcoming = nextOccurrences(confirmed, today)
   const canEdit = (e) => isParent || e.created_by === me.id
 
   const shift = (n) => { haptic(6); setMonth(new Date(month.getFullYear(), month.getMonth() + n, 1)) }
@@ -178,7 +217,7 @@ export default function Calendar() {
       <section>
         <h2>Artimiausi</h2>
         {upcoming.length === 0 && <Empty text="Artimiausių įvykių nėra" />}
-        {upcoming.map((e) => <EventRow key={e.id} e={e} name={name} isParent={isParent} showDate onClick={() => goTo(e.start_date)} />)}
+        {upcoming.map(({ e, date }) => <EventRow key={e.id + date} e={e} date={date} name={name} isParent={isParent} showDate onClick={() => goTo(date)} />)}
       </section>
 
       {edit && <EventForm ev={edit} onClose={() => setEdit(null)} />}
@@ -186,10 +225,10 @@ export default function Calendar() {
   )
 }
 
-function EventRow({ e, name, isParent, showDate, onClick }) {
+function EventRow({ e, date, name, isParent, showDate, onClick }) {
   const when = [
-    showDate ? shortDate(e.start_date) : '',
-    e.end_date && e.end_date !== e.start_date ? '– ' + shortDate(e.end_date) : '',
+    showDate ? shortDate(date || e.start_date) : '',
+    e.end_date && e.end_date !== e.start_date ? '– ' + shortDate(addDays(date || e.start_date, duration(e))) : '',
     e.start_time ? hm(e.start_time) + (e.end_time ? '–' + hm(e.end_time) : '') : (showDate ? '' : 'Visą dieną'),
   ].filter(Boolean).join(' ')
   const prop = e.status === 'proposed'
@@ -199,7 +238,7 @@ function EventRow({ e, name, isParent, showDate, onClick }) {
       <div className="grow">
         <div className="title">{e.title}</div>
         <div className="sub">
-          {prop ? '💡 pasiūlymas · ' : ''}{when}{e.location ? ' · 📍 ' + e.location : ''}{e.created_by ? ' · ' + name(e.created_by) : ''}
+          {prop ? '💡 pasiūlymas · ' : ''}{e.recurrence && e.recurrence !== 'none' ? '🔁 ' + REPEAT[e.recurrence].toLowerCase() + ' · ' : ''}{when}{e.location ? ' · 📍 ' + e.location : ''}{e.created_by ? ' · ' + name(e.created_by) : ''}
         </div>
         {e.notes && <div className="desc">{e.notes}</div>}
       </div>
@@ -222,6 +261,8 @@ function EventForm({ ev, onClose }) {
     location: ev.location || '',
     notes: ev.notes || '',
     visible_to_child: ev.visible_to_child ?? true,
+    recurrence: ev.recurrence || 'none',
+    recur_until: ev.recur_until || '',
   })
   const [err, setErr] = useState('')
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value })
@@ -240,6 +281,8 @@ function EventForm({ ev, onClose }) {
       location: f.location.trim() || null,
       notes: f.notes.trim() || null,
       visible_to_child: isParent ? f.visible_to_child : true,
+      recurrence: f.recurrence,
+      recur_until: f.recurrence !== 'none' && f.recur_until ? f.recur_until : null,
     }
     if (!ev.id) row.status = proposing ? 'proposed' : 'confirmed'
     const { error } = ev.id
@@ -251,7 +294,7 @@ function EventForm({ ev, onClose }) {
     onClose()
   }
   async function remove() {
-    if (!confirm(proposing ? 'Ištrinti pasiūlymą?' : 'Ištrinti įvykį?')) return
+    if (!confirm(proposing ? 'Ištrinti pasiūlymą?' : f.recurrence !== 'none' ? 'Ištrinti visus šio įvykio pasikartojimus?' : 'Ištrinti įvykį?')) return
     const { error } = await supabase.from('events').delete().eq('id', ev.id)
     if (error) return setErr(errText(error))
     onClose()
@@ -280,6 +323,23 @@ function EventForm({ ev, onClose }) {
           <div className="two">
             <label>Pradžia<input type="time" value={f.start_time} onChange={set('start_time')} /></label>
             <label>Pabaiga<input type="time" value={f.end_time} onChange={set('end_time')} /></label>
+          </div>
+        )}
+        <div className="two">
+          <label>Kartojasi
+            <select value={f.recurrence} onChange={set('recurrence')}>
+              {Object.entries(REPEAT).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+            </select>
+          </label>
+          {f.recurrence !== 'none' && <label>Kartoti iki (nebūtina)<input type="date" min={f.start_date} value={f.recur_until} onChange={set('recur_until')} /></label>}
+        </div>
+        {f.recurrence !== 'none' && (
+          <div className="muted small" style={{ marginTop: '-.4rem' }}>
+            {f.recurrence === 'weekly' || f.recurrence === 'biweekly'
+              ? `Kiekvieną${f.recurrence === 'biweekly' ? ' antrą' : ''} ${parse(f.start_date).toLocaleDateString('lt-LT', { weekday: 'long' })}`
+              : f.recurrence === 'monthly' ? `Kiekvieno mėnesio ${parse(f.start_date).getDate()} d.`
+              : f.recurrence === 'yearly' ? `Kasmet ${parse(f.start_date).toLocaleDateString('lt-LT', { month: 'long', day: 'numeric' })}` : 'Kiekvieną dieną'}
+            {f.recur_until ? ' iki ' + shortDate(f.recur_until) : ''}
           </div>
         )}
         <label>Vieta<input value={f.location} onChange={set('location')} placeholder="nebūtina" /></label>

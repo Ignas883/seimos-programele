@@ -76,7 +76,15 @@ const TABS = [
 
 function Shell() {
   const { me, family, members, isParent } = useApp()
-  const [tab, setTab] = useState(() => localStorage.getItem('tab') || 'tasks')
+  const [tab, setTab] = useState(() => {
+    // Atidarius iš pranešimo (?tab=shopping) – iškart reikiama skiltis.
+    const q = new URLSearchParams(location.search).get('tab')
+    if (q) {
+      history.replaceState(null, '', location.pathname)
+      return q
+    }
+    return localStorage.getItem('tab') || 'tasks'
+  })
   const myBalance = members?.find((m) => m.member_id === me.id)?.balance ?? 0
 
   const { data: pending } = useLive(
@@ -97,6 +105,14 @@ function Shell() {
     setTab(t)
     try { localStorage.setItem('tab', t) } catch { /* nieko */ }
   }
+
+  // Paspaudus pranešimą, kai programėlė jau atidaryta – perjungiama skiltis.
+  useEffect(() => {
+    if (!navigator.serviceWorker) return
+    const onMsg = (e) => { if (e.data?.type === 'open-tab' && e.data.tab) setTab(e.data.tab) }
+    navigator.serviceWorker.addEventListener('message', onMsg)
+    return () => navigator.serviceWorker.removeEventListener('message', onMsg)
+  }, [])
 
   const badge = (id) => {
     if (!pending) return null

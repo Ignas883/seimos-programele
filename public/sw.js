@@ -24,8 +24,12 @@ self.addEventListener('notificationclick', (event) => {
   const url = event.notification.data?.url || self.registration.scope
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
+      const tab = new URL(url, self.registration.scope).searchParams.get('tab')
       for (const c of list) {
-        if (c.url.startsWith(self.registration.scope) && 'focus' in c) return c.focus()
+        if (c.url.startsWith(self.registration.scope) && 'focus' in c) {
+          if (tab) c.postMessage({ type: 'open-tab', tab })
+          return c.focus()
+        }
       }
       return self.clients.openWindow(url)
     })

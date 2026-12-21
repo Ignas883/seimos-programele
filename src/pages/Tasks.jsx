@@ -4,22 +4,10 @@ import { useLive, q } from '../hooks'
 import { useApp } from '../App.jsx'
 import { Modal, Empty, fmtDate } from '../components/ui.jsx'
 import MemberPicker from '../components/MemberPicker.jsx'
+import { recLabel, isRecurring, recurringState, todayIso, UNIT_NAMES } from '../recurrence'
 import GameCard from '../components/GameCard.jsx'
 import { celebrateFrom, haptic, confetti } from '../fx'
 
-const REC = { none: 'Vienkartinė', daily: 'Kasdien', weekly: 'Kas savaitę' }
-
-function periodStart(rec) {
-  const d = new Date()
-  d.setHours(0, 0, 0, 0)
-  if (rec === 'daily') return d
-  if (rec === 'weekly') {
-    const dow = (d.getDay() + 6) % 7 // pirmadienis = 0
-    d.setDate(d.getDate() - dow)
-    return d
-  }
-  return new Date(0)
-}
 
 export default function Tasks() {
   const { me, members, isParent } = useApp()
@@ -28,16 +16,17 @@ export default function Tasks() {
 
   const { data } = useLive(
     async () => {
-      const since = new Date(Date.now() - 8 * 864e5).toISOString()
-      const [tasks, recent, pending, areas, assignees, areaMembers] = await Promise.all([
+      const since = new Date(Date.now() - 400 * 864e5).toISOString()
+      const [tasks, recent, rejected, pending, areas, assignees, areaMembers] = await Promise.all([
         q(supabase.from('tasks').select('*').eq('is_active', true).order('created_at')),
-        q(supabase.from('task_completions').select('*').gte('completed_at', since).order('completed_at', { ascending: false })),
+        q(supabase.from('task_completions').select('*').gte('completed_at', since).neq('status', 'rejected').order('completed_at', { ascending: false }).limit(2000)),
+        q(supabase.from('task_completions').select('*').eq('status', 'rejected').gte('completed_at', new Date(Date.now() - 8 * 864e5).toISOString())),
         q(supabase.from('task_completions').select('*').eq('status', 'pending').order('completed_at')),
         q(supabase.from('responsibility_areas').select('*').order('sort')),
         q(supabase.from('task_assignees').select('task_id, member_id')),
         q(supabase.from('area_members').select('area_id, member_id')),
       ])
-      const map = new Map([...recent, ...pending].map((c) => [c.id, c]))
+      const map = new Map([...recent, ...rejected, ...pending].map((c) => [c.id, c]))
       return { tasks, completions: [...map.values()], pending, areas, assignees, areaMembers }
     },
     ['tasks', 'task_completions', 'responsibility_areas', 'task_assignees', 'area_members'],
@@ -69,11 +58,39 @@ export default function Tasks() {
     return 'Bet kas'
   }
 
+  // Kurių narių atlikimai „skaičiuojasi“ šiai užduočiai
+  function countingFor(task) {
+    const as = assigneesOf(task.id)
+    if (as.length >= 2) return as // bendra – bet kuris vykdytojas
+    if (as.length === 1) return as
+    return null // nepriskirta – bendras darbas, tinka bet kurio atlikimas
+  }
+  function recInfo(task) {
+    const who = countingFor(task)
+    const comps = data.completions.filter((c) => c.task_id === task.id && c.status !== 'rejected' && (!who || who.includes(c.member_id)))
+    return recurringState(task, comps)
+  }
+  // Termino tekstas ir ar vėluojama
+  function dueInfo(task) {
+    const today = todayIso()
+    if (isRecurring(task)) {
+      const r = recInfo(task)
+      if (!r.due) return { text: '', late: false }
+      if (r.status !== 'open') return { text: 'kitas: ' + fmtDate(r.due), late: false }
+      if (r.due < today) return { text: '⚠ vėluoja nuo ' + fmtDate(r.due), late: true }
+      if (r.due === today) return { text: 'šiandien', late: false }
+      return { text: 'iki ' + fmtDate(r.due), late: false }
+    }
+    if (!task.due_date) return { text: '', late: false }
+    if (task.due_date < today && stateFor(task) === 'open') return { text: '⚠ vėluoja nuo ' + fmtDate(task.due_date), late: true }
+    return { text: 'iki ' + fmtDate(task.due_date), late: false }
+  }
+  // Ar pasikartojanti užduotis dar neprasidėjo (pirmas terminas ateityje)
+  const notStarted = (t) => isRecurring(t) && !recInfo(t).last && t.due_date && t.due_date > todayIso()
+
   function stateFor(task) {
-    const start = periodStart(task.recurrence)
-    const relevant = data.completions.filter(
-      (c) => c.task_id === task.id && c.status !== 'rejected' && new Date(c.completed_at) >= start
-    )
+    if (isRecurring(task)) return recInfo(task).status
+    const relevant = data.completions.filter((c) => c.task_id === task.id && c.status !== 'rejected')
     const as = assigneesOf(task.id)
     // Bendra užduotis: užtenka, kad pažymėtų bet kuris iš vykdytojų
     if (as.length >= 2) {
@@ -88,10 +105,14 @@ export default function Tasks() {
 
   const publicTasks = data.tasks.filter((t) => !t.is_private)
   const privateTasks = data.tasks.filter((t) => t.is_private)
+  // Rikiavimas: vėluojančios, tada laukiančios atlikimo, tada jau atliktos
+  const rank = (t) => (stateFor(t) === 'open' ? 0 : 2) - (dueInfo(t).late ? 1 : 0)
   const mine = publicTasks.filter((t) => {
     const el = eligible(t)
-    return !el || el.includes(me.id)
-  })
+    return (!el || el.includes(me.id)) && !notStarted(t)
+  }).sort((a, b) => rank(a) - rank(b))
+  const weekAgo = new Date(Date.now() - 8 * 864e5).toISOString()
+  const history = data.completions.filter((c) => c.status !== 'pending' && c.completed_at >= weekAgo)
 
   async function complete(task, ev) {
     setErr('')
@@ -150,11 +171,11 @@ export default function Tasks() {
           const st = stateFor(t)
           const as = assigneesOf(t.id)
           return (
-            <div className={'item ' + (st !== 'open' ? 'dim' : '')} key={t.id}>
+            <div className={'item ' + (st !== 'open' ? 'dim' : '') + (dueInfo(t).late ? ' late' : '')} key={t.id}>
               <div className="grow">
                 <div className="title">{areaIcon(t.area_id)}{t.title}</div>
                 <div className="sub">
-                  {REC[t.recurrence]} · +{t.points} ⭐{t.due_date ? ' · iki ' + fmtDate(t.due_date) : ''}
+                  {recLabel(t)} · +{t.points} ⭐{dueInfo(t).text ? ' · ' + dueInfo(t).text : ''}
                   {as.length >= 2 ? ' · kartu su ' + as.filter((x) => x !== me.id).map(name).join(', ') : ''}
                 </div>
                 {t.description && <div className="desc">{t.description}</div>}
@@ -179,10 +200,10 @@ export default function Tasks() {
           {privateTasks.map((t) => {
             const st = stateFor(t)
             return (
-              <div className={'item private ' + (st !== 'open' ? 'dim' : '')} key={t.id}>
+              <div className={'item private ' + (st !== 'open' ? 'dim' : '') + (dueInfo(t).late ? ' late' : '')} key={t.id}>
                 <div className="grow" onClick={() => setEdit(t)}>
                   <div className="title">{t.title}</div>
-                  <div className="sub">{whoLabel(t)} · {REC[t.recurrence]}{t.due_date ? ' · iki ' + fmtDate(t.due_date) : ''}</div>
+                  <div className="sub">{whoLabel(t)} · {recLabel(t)}{dueInfo(t).text ? ' · ' + dueInfo(t).text : ''}</div>
                   {t.description && <div className="desc">{t.description}</div>}
                 </div>
                 {st === 'open' && <button className="sm" onClick={(e) => complete(t, e)}>Atlikta</button>}
@@ -205,7 +226,7 @@ export default function Tasks() {
             <div className="item" key={t.id} onClick={() => setEdit(t)}>
               <div className="grow">
                 <div className="title">{areaIcon(t.area_id)}{t.title}</div>
-                <div className="sub">{whoLabel(t)} · {REC[t.recurrence]} · {t.points} ⭐</div>
+                <div className="sub">{whoLabel(t)} · {recLabel(t)} · {t.points} ⭐{dueInfo(t).text ? ' · ' + dueInfo(t).text : ''}</div>
               </div>
               <span className="chev">›</span>
             </div>
@@ -215,9 +236,8 @@ export default function Tasks() {
 
       <section>
         <h2>Paskutinės savaitės istorija</h2>
-        {data.completions.filter((c) => c.status !== 'pending').length === 0 && <Empty text="Kol kas tuščia" />}
-        {data.completions
-          .filter((c) => c.status !== 'pending')
+        {history.length === 0 && <Empty text="Kol kas tuščia" />}
+        {history
           .slice(0, 15)
           .map((c) => (
             <div className="item small" key={c.id}>
@@ -251,7 +271,9 @@ function TaskForm({ task, areas, areaMembersOf, initialAssignees, onClose }) {
     title: task.title || '',
     description: task.description || '',
     points: task.points ?? 10,
-    recurrence: task.recurrence || 'none',
+    recurring: isRecurring(task),
+    recur_n: task.recur_n || 1,
+    recur_unit: task.recur_unit || 'day',
     due_date: task.due_date || '',
     area_id: task.area_id || '',
     is_private: !!task.is_private,
@@ -270,7 +292,9 @@ function TaskForm({ task, areas, areaMembersOf, initialAssignees, onClose }) {
       title: f.title.trim(),
       description: f.description.trim() || null,
       points: Number(f.points) || 0,
-      recurrence: f.recurrence,
+      recurrence: f.recurring ? 'interval' : 'none',
+      recur_n: Math.min(365, Math.max(1, Number(f.recur_n) || 1)),
+      recur_unit: f.recur_unit,
       due_date: f.due_date || null,
       area_id: f.is_private ? null : f.area_id || null,
       is_private: f.is_private,
@@ -332,15 +356,31 @@ function TaskForm({ task, areas, areaMembersOf, initialAssignees, onClose }) {
                 : 'Atlieka kartu: pažymi bet kuris, patvirtinus taškus gauna visi.'}
           </div>
         </div>
-        <div className="two">
-          {!f.is_private && <label>Taškai<input type="number" min={0} max={10000} value={f.points} onChange={set('points')} /></label>}
-          <label>Kartojimas
-            <select value={f.recurrence} onChange={set('recurrence')}>
-              {Object.entries(REC).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-            </select>
-          </label>
-        </div>
-        <label>Terminas<input type="date" value={f.due_date} onChange={set('due_date')} /></label>
+        {!f.is_private && <label>Taškai<input type="number" min={0} max={10000} value={f.points} onChange={set('points')} /></label>}
+        <label className="switch">
+          <input type="checkbox" checked={f.recurring} onChange={(e) => setF({ ...f, recurring: e.target.checked })} />
+          <span>🔁 Pasikartojanti užduotis</span>
+        </label>
+        {f.recurring && (
+          <div className="repeat">
+            <div className="chips">
+              {[[1, 'day', 'Kasdien'], [2, 'day', 'Kas 2 d.'], [3, 'day', 'Kas 3 d.'], [1, 'week', 'Kas savaitę'], [2, 'week', 'Kas 2 sav.'], [1, 'month', 'Kas mėnesį']].map(([n, u, l]) => (
+                <span className="chip" key={l}>
+                  <button type="button" className={Number(f.recur_n) === n && f.recur_unit === u ? 'on' : ''} onClick={() => setF({ ...f, recur_n: n, recur_unit: u })}>{l}</button>
+                </span>
+              ))}
+            </div>
+            <div className="repeat-row">
+              <span>Kas</span>
+              <input type="number" min={1} max={365} value={f.recur_n} onChange={set('recur_n')} />
+              <select value={f.recur_unit} onChange={set('recur_unit')}>
+                {Object.entries(UNIT_NAMES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+              </select>
+            </div>
+            <div className="muted small">Kitas terminas skaičiuojamas nuo atlikimo dienos: pvz., atlikus šiandien, užduotis vėl atsiras po {f.recur_n} {UNIT_NAMES[f.recur_unit]}.</div>
+          </div>
+        )}
+        <label>{f.recurring ? 'Pirmas terminas (nebūtina)' : 'Terminas'}<input type="date" value={f.due_date} onChange={set('due_date')} /></label>
         {err && <div className="note err">{err}</div>}
         <button className="primary">Išsaugoti</button>
         {task.id && <button type="button" className="danger" onClick={archive}>Pašalinti</button>}

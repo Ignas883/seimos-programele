@@ -4,17 +4,13 @@ import { useLive, q } from '../hooks'
 import { useApp } from '../App.jsx'
 import { Empty } from '../components/ui.jsx'
 import { haptic } from '../fx'
-
-const CATS = ['Maistas', 'Buitis', 'Higiena', 'Vaikui', 'Katinui', 'Kita']
-
-// Paieška be lietuviškų raidžių skirtumų: „sur“ randa „sūris“
-const norm = (t) => (t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim()
+import { CATS, norm, guessCategory } from '../categories'
 
 export default function Shopping() {
   const { me, members } = useApp()
   const [name, setName] = useState('')
   const [qty, setQty] = useState('')
-  const [cat, setCat] = useState('Maistas')
+  const [cat, setCat] = useState('') // tuščia – skyrius parenkamas automatiškai
   const [err, setErr] = useState('')
   const who = (id) => members.find((m) => m.member_id === id)?.display_name || ''
 
@@ -37,15 +33,27 @@ export default function Shopping() {
     return true
   }
 
+  // Anksčiau įsimintas skyrius svarbesnis už spėjimą pagal pavadinimą
+  const catFor = (n) => {
+    const known = (history || []).find((h) => norm(h.name) === norm(n))?.category
+    return CATS.includes(known) ? known : guessCategory(n)
+  }
+
+  async function move(it, category) {
+    setErr('')
+    const { error } = await supabase.from('shopping_items').update({ category }).eq('id', it.id)
+    if (error) setErr(errText(error)) // istoriją atnaujina DB trigeris
+  }
+
   async function add(e) {
     e.preventDefault()
     if (!name.trim()) return
-    const ok = await insertItem({ name: name.trim(), quantity: qty.trim() || null, category: cat })
-    if (ok) { setName(''); setQty('') }
+    const ok = await insertItem({ name: name.trim(), quantity: qty.trim() || null, category: cat || catFor(name) })
+    if (ok) { setName(''); setQty(''); setCat('') }
   }
 
   async function pick(h) {
-    const ok = await insertItem({ name: h.name, quantity: qty.trim() || h.quantity || null, category: h.category || cat })
+    const ok = await insertItem({ name: h.name, quantity: qty.trim() || h.quantity || null, category: CATS.includes(h.category) ? h.category : guessCategory(h.name) })
     if (ok) { setName(''); setQty('') }
   }
 
@@ -90,6 +98,7 @@ export default function Shopping() {
           onFocus={() => setFocus(true)} onBlur={() => setTimeout(() => setFocus(false), 200)} autoComplete="off" />
         <input placeholder="Kiekis" value={qty} onChange={(e) => setQty(e.target.value)} className="qty" />
         <select value={cat} onChange={(e) => setCat(e.target.value)}>
+          <option value="">Skyrius: auto</option>
           {CATS.map((c) => <option key={c}>{c}</option>)}
         </select>
         <button className="primary">+</button>
@@ -125,6 +134,12 @@ export default function Shopping() {
                   <div className="title">{it.name}{it.quantity ? <span className="muted"> · {it.quantity}</span> : null}</div>
                   <div className="sub">pridėjo {who(it.added_by)}</div>
                 </div>
+                <label className="movecat" title="Keisti skyrių">
+                  ⇄
+                  <select value={it.category || 'Kita'} onChange={(e) => move(it, e.target.value)} aria-label="Keisti skyrių">
+                    {(CATS.includes(it.category || 'Kita') ? CATS : [it.category, ...CATS]).map((c) => <option key={c}>{c}</option>)}
+                  </select>
+                </label>
                 <button className="link" onClick={() => remove(it)} aria-label="Ištrinti">🗑</button>
               </div>
             ))}
